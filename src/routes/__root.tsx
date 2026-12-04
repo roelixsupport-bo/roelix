@@ -22,6 +22,7 @@ import { Concierge } from "@/components/site/concierge";
 import { Toaster } from "@/components/ui/sonner";
 import { initMetaPixel } from "@/utils/metaPixel";
 import { SiteSettingsProvider, useSiteSettings } from "@/lib/site-settings";
+import { fetchHeaderNavigation } from "@/lib/header-navigation";
 
 function NotFoundComponent() {
   return (
@@ -81,6 +82,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  loader: () => fetchHeaderNavigation(),
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -118,6 +120,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const headerNavigation = Route.useLoaderData();
   // The prerendered shell carries no route match in SPA mode, so it paints with
   // a skeleton and the real route mounts on the first client commit. Flipping in
   // an effect (never during render) keeps server and client markup identical, so
@@ -148,7 +151,7 @@ function RootComponent() {
         <AccountProvider>
           <StoreProvider>
             <AuthDialogProvider>
-              <StorefrontLayout routerReady={routerReady} />
+              <StorefrontLayout routerReady={routerReady} headerNavigation={headerNavigation} />
             </AuthDialogProvider>
           </StoreProvider>
         </AccountProvider>
@@ -157,13 +160,19 @@ function RootComponent() {
   );
 }
 
-function StorefrontLayout({ routerReady }: { routerReady: boolean }) {
+function StorefrontLayout({
+  routerReady,
+  headerNavigation,
+}: {
+  routerReady: boolean;
+  headerNavigation: Awaited<ReturnType<typeof fetchHeaderNavigation>>;
+}) {
   const { settings } = useSiteSettings();
   const content = settings?.storefront_content;
 
   return (
     <div className={content?.luxuryDesignEnabled ? "luxury-storefront" : undefined}>
-      <Header />
+      <Header headerNavigation={headerNavigation} />
       <main className="min-h-[60vh]">{routerReady ? <Outlet /> : <RouteSkeleton />}</main>
       {content?.footerVisible !== false && <Footer />}
       <CartDrawer />

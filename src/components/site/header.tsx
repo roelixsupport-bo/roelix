@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
+import { ArrowRight, ChevronDown, Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AccountMenu } from "@/components/site/account-menu";
 import { LanguageSwitcher } from "@/components/site/language-switcher";
@@ -7,8 +7,14 @@ import { PromoBanner } from "@/components/site/promo-banner";
 import { recordProductInteraction, recordSearchQuery } from "@/lib/local-data";
 import { useStore, type Product } from "@/lib/store";
 import { DEFAULT_STOREFRONT_CONTENT, useSiteSettings } from "@/lib/site-settings";
+import type {
+  HeaderNavigation,
+  HeaderNavigationItem,
+  MegaMenuCard,
+  MegaMenuLink,
+} from "@/lib/header-navigation";
 
-export function Header() {
+export function Header({ headerNavigation }: { headerNavigation: HeaderNavigation }) {
   const s = useStore();
   const { settings } = useSiteSettings();
   const storefront = settings?.storefront_content ?? DEFAULT_STOREFRONT_CONTENT;
@@ -19,6 +25,83 @@ export function Header() {
         storefront.categories.some((parent) => parent.id === category.parentId && parent.visible)),
   );
   const rootCategories = visibleCategories.filter((category) => category.parentId === null);
+  const navigation: HeaderNavigation = headerNavigation.length
+    ? headerNavigation
+    : rootCategories.map((category, index) => {
+        const children = visibleCategories.filter((item) => item.parentId === category.id);
+        const products = s.products
+          .filter(
+            (product) =>
+              product.isPublished &&
+              [category.name, ...children.map((child) => child.name)].includes(product.category),
+          )
+          .slice(0, 2);
+        const syntheticId = `storefront-${category.id}`;
+        const makeLink = (
+          id: string,
+          title: string,
+          url: string,
+          column_type: MegaMenuLink["column_type"],
+        ): MegaMenuLink => ({
+          id,
+          parent_nav_id: syntheticId,
+          column_type,
+          section_heading: "",
+          section_heading_ar: "",
+          title,
+          title_ar: title,
+          subtitle: "",
+          subtitle_ar: "",
+          target_url: url,
+          sort_order: 0,
+          is_active: true,
+        });
+        const cards: MegaMenuCard[] = products.map((product, productIndex) => ({
+          id: `${syntheticId}-product-${product.id}`,
+          parent_nav_id: syntheticId,
+          title: product.name,
+          title_ar: product.nameAr || product.name,
+          description: product.description,
+          description_ar: product.description,
+          image_url: product.images[0] ?? "",
+          target_url: `/product/${product.id}`,
+          linked_product_or_category_id: product.id,
+          sort_order: productIndex,
+          is_active: true,
+        }));
+        return {
+          id: syntheticId,
+          title: category.label,
+          title_ar: category.label,
+          slug_or_url: `/shop?c=${encodeURIComponent(category.name)}`,
+          sort_order: index,
+          is_active: true,
+          has_mega_menu: true,
+          links: [
+            makeLink(
+              `${syntheticId}-all`,
+              s.lang === "ar" ? "تسوق الكل" : "Shop All",
+              `/shop?c=${encodeURIComponent(category.name)}`,
+              "quick_links",
+            ),
+            makeLink(
+              `${syntheticId}-new`,
+              s.lang === "ar" ? "وصل حديثاً" : "New Arrivals",
+              `/shop?c=${encodeURIComponent(category.name)}`,
+              "quick_links",
+            ),
+            ...children.map((child, childIndex) =>
+              makeLink(
+                `${syntheticId}-child-${child.id}`,
+                child.label,
+                `/shop?c=${encodeURIComponent(child.name)}`,
+                "shop_by",
+              ),
+            ),
+          ],
+          cards,
+        };
+      });
   const pathname = useLocation({ select: (location) => location.pathname });
   const nav = useNavigate();
   const [q, setQ] = useState("");
@@ -132,172 +215,12 @@ export function Header() {
         </div>
 
         {storefront.navVisible && (
-          <nav
-            aria-label={s.lang === "ar" ? "تسوق حسب المجموعة" : "Shop by collection"}
-            dir="ltr"
-            className="border-t border-border/70 bg-background"
-          >
-            <ul className="mx-auto flex max-w-7xl items-center gap-6 overflow-x-auto px-4 py-2.5 text-[0.68rem] font-medium uppercase tracking-[0.08em] sm:gap-8 sm:px-6 sm:text-xs md:justify-center md:gap-9 md:overflow-visible">
-              {rootCategories.map((category, index) => {
-                const children = visibleCategories.filter((item) => item.parentId === category.id);
-                const categoryNames = [category.name, ...children.map((child) => child.name)];
-                const products = s.products
-                  .filter(
-                    (product) => product.isPublished && categoryNames.includes(product.category),
-                  )
-                  .slice(0, 5);
-
-                return (
-                  <li key={category.id} className="group relative shrink-0">
-                    <Link
-                      to="/shop"
-                      search={{ c: category.name }}
-                      onClick={() => setMobile(false)}
-                      dir="auto"
-                      className="block border-b border-transparent py-1 text-foreground/85 transition-colors hover:border-gold hover:text-gold"
-                    >
-                      {category.label}
-                    </Link>
-                    <div
-                      className={`absolute top-full z-50 hidden w-[min(22rem,calc(100vw-2rem))] border border-border bg-background p-3 text-start normal-case tracking-normal shadow-lux group-hover:block group-focus-within:block ${
-                        index === rootCategories.length - 1 ? "right-0" : "left-0"
-                      }`}
-                    >
-                      {children.length > 0 && (
-                        <ul className="mb-2 flex flex-wrap gap-2 border-b pb-3 text-xs">
-                          {children.map((child) => (
-                            <li key={child.id}>
-                              <Link
-                                to="/shop"
-                                search={{ c: child.name }}
-                                className="text-foreground hover:text-gold"
-                              >
-                                {child.label}
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                      <ul className="divide-y divide-border/70">
-                        {products.map((product) => (
-                          <li key={product.id}>
-                            <Link
-                              to="/product/$id"
-                              params={{ id: product.id }}
-                              onClick={() => {
-                                if (pathname !== "/admin") {
-                                  recordProductInteraction(
-                                    "product_click",
-                                    product.id,
-                                    product.name,
-                                  );
-                                }
-                              }}
-                              dir="auto"
-                              className="flex items-center gap-3 py-2 transition-colors hover:text-gold"
-                            >
-                              <img
-                                src={product.images[0]}
-                                alt=""
-                                className="size-12 shrink-0 rounded-sm object-cover"
-                              />
-                              <span className="min-w-0 flex-1">
-                                <span className="block truncate font-serif text-sm font-semibold text-foreground">
-                                  {s.lang === "ar" ? product.nameAr : product.name}
-                                </span>
-                                <span className="mt-0.5 block text-xs text-gold">
-                                  {s.fmt(product.price)}
-                                </span>
-                              </span>
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
-                      <Link
-                        to="/shop"
-                        search={{ c: category.name }}
-                        className="mt-2 block border-t border-border pt-3 text-xs font-semibold uppercase tracking-wider text-foreground transition-colors hover:text-gold"
-                      >
-                        {s.lang === "ar" ? "عرض كل المنتجات" : "View all products"}
-                      </Link>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
-        )}
-
-        {mobile && (
-          <div className="border-t bg-background shadow-xl">
-            <div className="mx-auto grid max-w-7xl gap-6 px-5 py-5 sm:grid-cols-2 md:grid-cols-4 md:px-6">
-              {storefront.navVisible && (
-                <div>
-                  <p className="eyebrow mb-3 font-bold text-gold">The Collections</p>
-                  <ul className="space-y-2 font-serif text-base">
-                    {rootCategories.map((category) => (
-                      <li key={category.id}>
-                        <Link
-                          to="/shop"
-                          search={{ c: category.name }}
-                          onClick={() => setMobile(false)}
-                          className="block text-foreground transition-colors hover:text-gold"
-                        >
-                          {category.label}
-                        </Link>
-                        {visibleCategories
-                          .filter((item) => item.parentId === category.id)
-                          .map((child) => (
-                            <Link
-                              key={child.id}
-                              to="/shop"
-                              search={{ c: child.name }}
-                              onClick={() => setMobile(false)}
-                              className="ms-4 mt-1 block text-sm text-muted-foreground transition-colors hover:text-gold"
-                            >
-                              {child.label}
-                            </Link>
-                          ))}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              <div className="space-y-2 text-sm text-muted-foreground">
-                <p className="eyebrow mb-3 font-bold text-foreground">By Fabric</p>
-                <p>Egyptian Giza Cotton</p>
-                <p>Sateen 1000 TC</p>
-                <p>Percale 600 TC</p>
-                <p>Hotel Microfiber</p>
-              </div>
-              {s.products
-                .filter((product) => product.isPublished)
-                .slice(0, 2)
-                .map((product) => (
-                  <Link
-                    key={product.id}
-                    to="/product/$id"
-                    params={{ id: product.id }}
-                    onClick={() => {
-                      if (pathname !== "/admin") {
-                        recordProductInteraction("product_click", product.id, product.name);
-                      }
-                      setMobile(false);
-                    }}
-                    className="group"
-                  >
-                    <img
-                      src={product.images[0]}
-                      alt={product.name}
-                      className="h-36 w-full rounded-sm object-cover transition duration-700 group-hover:scale-[1.02]"
-                    />
-                    <p className="mt-2 font-serif text-base font-semibold text-foreground transition-colors group-hover:text-gold">
-                      {product.name}
-                    </p>
-                  </Link>
-                ))}
-            </div>
-          </div>
+          <MegaNavigation
+            items={navigation}
+            language={s.lang}
+            mobile={mobile}
+            onMobileClose={() => setMobile(false)}
+          />
         )}
       </div>
     </header>
@@ -357,6 +280,216 @@ function SearchField({
         </div>
       )}
     </div>
+  );
+}
+
+function MegaNavigation({
+  items,
+  language,
+  mobile,
+  onMobileClose,
+}: {
+  items: HeaderNavigation;
+  language: "en" | "ar";
+  mobile: boolean;
+  onMobileClose: () => void;
+}) {
+  const store = useStore();
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const isArabic = language === "ar";
+  const text = {
+    quick: isArabic ? "روابط سريعة" : "Quick Links",
+    shopBy: isArabic ? "تسوق حسب الخامة" : "Shop By Category / Fabric",
+    all: isArabic ? "تسوق الكل" : "Shop All",
+  };
+  const label = (item: { title: string; title_ar: string }) =>
+    (isArabic ? item.title_ar : item.title) || item.title;
+  const navLink = (item: HeaderNavigationItem) => (
+    <a
+      href={item.slug_or_url}
+      onClick={onMobileClose}
+      dir="auto"
+      className="relative block border-b-2 border-transparent py-2 text-foreground/85 transition-colors after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-center after:scale-x-0 after:bg-gold after:transition-transform hover:text-gold hover:after:scale-x-100 group-hover:after:scale-x-100 group-focus-within:after:scale-x-100"
+    >
+      {label(item)}
+    </a>
+  );
+  const menuContents = (item: HeaderNavigationItem, isMobile = false) => {
+    const quickLinks = item.links.filter((link) => link.column_type === "quick_links");
+    const shopLinks = item.links.filter((link) => link.column_type === "shop_by");
+    const cards = item.cards.slice(0, 2);
+    return (
+      <>
+        <section className={isMobile ? "col-span-2" : undefined}>
+          <h3 className="eyebrow mb-4 font-bold text-gold">{text.quick}</h3>
+          <ul className="space-y-3">
+            {quickLinks.map((link) => (
+              <li key={link.id}>
+                <a
+                  href={link.target_url}
+                  onClick={onMobileClose}
+                  dir="auto"
+                  className="font-serif text-base font-semibold text-foreground transition-colors hover:text-gold"
+                >
+                  {(isArabic ? link.title_ar : link.title) || link.title}
+                  {link.subtitle && (
+                    <span className="mt-1 block font-sans text-xs font-normal text-muted-foreground">
+                      {(isArabic ? link.subtitle_ar : link.subtitle) || link.subtitle}
+                    </span>
+                  )}
+                </a>
+              </li>
+            ))}
+            <li>
+              <a
+                href={item.slug_or_url}
+                onClick={onMobileClose}
+                className="inline-flex items-center gap-2 border-t pt-3 text-xs font-semibold uppercase tracking-wider text-foreground hover:text-gold"
+              >
+                {text.all}
+                <ArrowRight size={14} aria-hidden="true" />
+              </a>
+            </li>
+          </ul>
+        </section>
+        <section className={isMobile ? "col-span-2" : undefined}>
+          <h3 className="eyebrow mb-4 font-bold text-muted-foreground">
+            {(isArabic ? shopLinks[0]?.section_heading_ar : shopLinks[0]?.section_heading) ||
+              text.shopBy}
+          </h3>
+          <ul className="space-y-4">
+            {shopLinks.map((link) => (
+              <li key={link.id}>
+                <a
+                  href={link.target_url}
+                  onClick={onMobileClose}
+                  dir="auto"
+                  className="block font-serif text-base font-semibold text-foreground transition-colors hover:text-gold"
+                >
+                  {(isArabic ? link.title_ar : link.title) || link.title}
+                  {((isArabic ? link.subtitle_ar : link.subtitle) || link.subtitle) && (
+                    <span className="mt-1 block truncate font-sans text-xs font-normal text-muted-foreground">
+                      {(isArabic ? link.subtitle_ar : link.subtitle) || link.subtitle}
+                    </span>
+                  )}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className="col-span-2 grid grid-cols-2 gap-4">
+          {cards.map((card) => {
+            const product = store.products.find(
+              (entry) => entry.id === card.linked_product_or_category_id,
+            );
+            return (
+              <a
+                key={card.id}
+                href={card.target_url}
+                onClick={() => {
+                  if (product && pathname !== "/admin")
+                    recordProductInteraction("product_click", product.id, product.name);
+                  onMobileClose();
+                }}
+                className="group/card block min-w-0"
+              >
+                <img
+                  src={card.image_url}
+                  alt=""
+                  loading="lazy"
+                  className={`w-full rounded-sm object-cover transition-transform duration-500 group-hover/card:scale-[1.02] ${
+                    isMobile ? "aspect-[1.5]" : "aspect-[1.65]"
+                  }`}
+                />
+                <h4 className="mt-3 flex items-center gap-2 font-serif text-base font-semibold text-foreground group-hover/card:text-gold">
+                  <span className="truncate">
+                    {(isArabic ? card.title_ar : card.title) || card.title}
+                  </span>
+                  <ArrowRight size={15} className="shrink-0" aria-hidden="true" />
+                </h4>
+                <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                  {(isArabic ? card.description_ar : card.description) || card.description}
+                </p>
+              </a>
+            );
+          })}
+        </section>
+      </>
+    );
+  };
+
+  return (
+    <>
+      <nav
+        aria-label={isArabic ? "التنقل الرئيسي" : "Main navigation"}
+        dir={isArabic ? "rtl" : "ltr"}
+        className="relative hidden border-t border-border/70 bg-background md:block"
+      >
+        <ul className="mx-auto flex max-w-7xl items-center justify-center gap-9 px-6 py-2.5 text-xs font-medium uppercase tracking-[0.08em]">
+          {items.map((item) => (
+            <li key={item.id} className="group shrink-0">
+              {navLink(item)}
+              {item.has_mega_menu && (
+                <div className="pointer-events-none invisible absolute left-1/2 top-full z-50 w-screen -translate-x-1/2 -translate-y-2 border-y border-border bg-background opacity-0 shadow-lux transition-all duration-200 group-hover:pointer-events-auto group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
+                  <div className="mx-auto grid max-w-7xl grid-cols-4 gap-8 px-8 py-8 text-start normal-case tracking-normal">
+                    {menuContents(item)}
+                  </div>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      {mobile && (
+        <nav
+          aria-label={isArabic ? "التنقل الرئيسي" : "Main navigation"}
+          dir={isArabic ? "rtl" : "ltr"}
+          className="border-t bg-background shadow-xl md:hidden"
+        >
+          <ul className="divide-y px-5">
+            {items.map((item) => {
+              const isOpen = expandedId === item.id;
+              return (
+                <li key={item.id} className="py-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <a
+                      href={item.slug_or_url}
+                      onClick={onMobileClose}
+                      dir="auto"
+                      className="flex-1 py-2 font-serif text-base font-semibold text-foreground"
+                    >
+                      {label(item)}
+                    </a>
+                    {item.has_mega_menu && (
+                      <button
+                        type="button"
+                        aria-label={label(item)}
+                        aria-expanded={isOpen}
+                        onClick={() => setExpandedId(isOpen ? null : item.id)}
+                        className="grid size-9 place-items-center text-muted-foreground"
+                      >
+                        <ChevronDown
+                          size={18}
+                          className={`transition-transform ${isOpen ? "rotate-180" : ""}`}
+                          aria-hidden="true"
+                        />
+                      </button>
+                    )}
+                  </div>
+                  {isOpen && item.has_mega_menu && (
+                    <div className="grid grid-cols-2 gap-6 pb-4 pt-2 text-start">
+                      {menuContents(item, true)}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      )}
+    </>
   );
 }
 

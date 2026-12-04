@@ -6,6 +6,7 @@ import {
   CreditCard,
   Image,
   Megaphone,
+  Navigation,
   Plus,
   Search,
   Settings2,
@@ -48,6 +49,7 @@ import { PaymentReceiptLink } from "@/components/admin/payment-receipt-link";
 import { SiteBrandingSettings } from "@/components/admin/site-branding-settings";
 import { StorefrontContentSettings } from "@/components/admin/storefront-content-settings";
 import { PromoSlidesPanel } from "@/components/admin/promo-slides-panel";
+import { HeaderNavigationPanel } from "@/components/admin/header-navigation-panel";
 import { OrderLineRestock } from "@/components/admin/order-line-restock";
 import { ProductActions } from "@/components/admin/product-actions";
 import { ReviewsPanel } from "@/components/admin/reviews-panel";
@@ -91,6 +93,7 @@ const ADMIN_COPY = {
     products: "Products",
     hero: "Hero slider",
     promotions: "Promotions",
+    navigation: "Navigation & Mega Menu",
     payments: "Payment methods",
     reviews: "Customer reviews",
     subscribers: "Email opt-ins",
@@ -209,6 +212,7 @@ const ADMIN_COPY = {
     products: "المنتجات",
     hero: "سلايدر الواجهة",
     promotions: "العروض الترويجية",
+    navigation: "إدارة قوائم الهيدر",
     payments: "طرق الدفع",
     reviews: "تقييمات العملاء",
     subscribers: "اشتراكات البريد",
@@ -331,6 +335,7 @@ type AdminTab =
   | "products"
   | "hero"
   | "promotions"
+  | "navigation"
   | "payments"
   | "orders"
   | "customers"
@@ -641,6 +646,7 @@ function Admin() {
           "products",
           "hero",
           "promotions",
+          "navigation",
           "payments",
           "orders",
           "customers",
@@ -835,6 +841,7 @@ function Admin() {
             {t === "settings" && <Settings2 size={16} aria-hidden="true" />}
             {t === "hero" && <Image size={16} aria-hidden="true" />}
             {t === "promotions" && <Megaphone size={16} aria-hidden="true" />}
+            {t === "navigation" && <Navigation size={16} aria-hidden="true" />}
             {t === "payments" && <CreditCard size={16} aria-hidden="true" />}
             {text[t]}
           </button>
@@ -1078,6 +1085,12 @@ function Admin() {
         <HeroSlidesPanel isArabic={isArabic} />
       ) : activeTab === "promotions" ? (
         <PromoSlidesPanel isArabic={isArabic} />
+      ) : activeTab === "navigation" ? (
+        <HeaderNavigationPanel
+          isArabic={isArabic}
+          products={all}
+          categories={siteSettings?.storefront_content.categories ?? []}
+        />
       ) : activeTab === "payments" ? (
         <PaymentSettingsPanel isArabic={isArabic} />
       ) : activeTab === "subscribers" ? (
