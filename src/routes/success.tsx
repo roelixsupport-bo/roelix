@@ -3,14 +3,13 @@ import { useEffect, useState } from "react";
 import { Check, MessageCircle } from "lucide-react";
 import { findLocalOrder } from "@/lib/local-data";
 import { formatEgp, useStore, type Order } from "@/lib/store";
+import { initMetaPixel, trackPurchaseOnce } from "@/utils/metaPixel";
 
 export const Route = createFileRoute("/success")({
   validateSearch: (s: Record<string, unknown>) => ({
     id: typeof s["id"] === "string" ? s["id"] : "",
     cloudSync:
-      s["cloudSync"] === "synced" || s["cloudSync"] === "local"
-        ? s["cloudSync"]
-        : "unknown",
+      s["cloudSync"] === "synced" || s["cloudSync"] === "local" ? s["cloudSync"] : "unknown",
   }),
   head: () => ({
     meta: [
@@ -31,6 +30,18 @@ function Success() {
   useEffect(() => {
     setOrder(findLocalOrder(id));
   }, [id]);
+
+  useEffect(() => {
+    if (!order) return;
+    initMetaPixel();
+    trackPurchaseOnce(order.id, {
+      content_ids: order.items.map((item) => item.id),
+      contents: order.items.map((item) => ({ id: item.id, quantity: item.qty })),
+      num_items: order.items.reduce((sum, item) => sum + item.qty, 0),
+      value: order.total,
+      currency: "EGP",
+    });
+  }, [order]);
 
   const isAr = s.lang === "ar";
 
@@ -81,14 +92,26 @@ function Success() {
 
       {/* تفاصيل ملخص الطلب والشحن */}
       {order?.customer.governorate && (
-        <div dir="rtl" className="mt-8 border border-border bg-muted/20 p-5 sm:p-6 text-right rounded-lg space-y-2 text-xs sm:text-sm shadow-xs">
+        <div
+          dir="rtl"
+          className="mt-8 border border-border bg-muted/20 p-5 sm:p-6 text-right rounded-lg space-y-2 text-xs sm:text-sm shadow-xs"
+        >
           <p className="eyebrow text-gold font-bold mb-3 border-b pb-2">تفاصيل الشحن والطلب</p>
-          <p className="text-foreground"><span className="text-muted-foreground">اسم العميل:</span> {order.customer.name}</p>
-          <p className="text-foreground"><span className="text-muted-foreground">المحافظة:</span> {order.customer.governorate}</p>
-          <p className="text-foreground"><span className="text-muted-foreground">الشحن عبر شركة بوستا (Bosta):</span> {formatEgp(order.shipping, "ar")}</p>
+          <p className="text-foreground">
+            <span className="text-muted-foreground">اسم العميل:</span> {order.customer.name}
+          </p>
+          <p className="text-foreground">
+            <span className="text-muted-foreground">المحافظة:</span> {order.customer.governorate}
+          </p>
+          <p className="text-foreground">
+            <span className="text-muted-foreground">الشحن عبر شركة بوستا (Bosta):</span>{" "}
+            {formatEgp(order.shipping, "ar")}
+          </p>
           <div className="border-t pt-2 mt-2 flex justify-between items-center">
             <span className="font-bold text-sm sm:text-base">الإجمالي النهائي:</span>
-            <span className="font-serif text-base sm:text-lg font-bold text-amber-600">{formatEgp(order.total, "ar")}</span>
+            <span className="font-serif text-base sm:text-lg font-bold text-amber-600">
+              {formatEgp(order.total, "ar")}
+            </span>
           </div>
         </div>
       )}

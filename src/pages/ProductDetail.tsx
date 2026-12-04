@@ -29,6 +29,7 @@ import {
 import { EGP_PER_USD, getMaxOrderQuantity, useStore, type Product } from "@/lib/store";
 import { stockStatusLabel, useSiteSettings } from "@/lib/site-settings";
 import { cn } from "@/lib/utils";
+import { initMetaPixel, trackMetaEvent } from "@/utils/metaPixel";
 
 /**
  * Reviews sit below the fold and pull in their own form and storage helpers, so
@@ -178,6 +179,7 @@ export function ProductDetail({
   const [zoomLevel, setZoomLevel] = useState(1);
   const [zoomOrigin, setZoomOrigin] = useState<{ x: number; y: number } | null>(null);
   const recordedView = useRef<string | null>(null);
+  const pixelViewedProduct = useRef<string | null>(null);
 
   useProductMeta(product, s.lang);
 
@@ -277,6 +279,19 @@ export function ProductDetail({
       : copy.limitReachedGeneric;
   const sku = activeVariant?.sku ?? product?.sku ?? null;
 
+  useEffect(() => {
+    if (!product?.isPublished || pixelViewedProduct.current === product.id) return;
+    initMetaPixel();
+    const sent = trackMetaEvent("ViewContent", {
+      content_ids: [product.id],
+      content_name: s.lang === "ar" && product.nameAr ? product.nameAr : product.name,
+      content_type: "product",
+      value: unitPrice * EGP_PER_USD,
+      currency: "EGP",
+    });
+    if (sent) pixelViewedProduct.current = product.id;
+  }, [product?.id, product?.isPublished, product?.name, product?.nameAr, s.lang, unitPrice]);
+
   const inBagForSize = product
     ? s.lines
         .filter((line) => line.id === product.id && line.size === sizeValue)
@@ -311,6 +326,14 @@ export function ProductDetail({
       toast.warning(limitReachedMessage);
       return;
     }
+    trackMetaEvent("AddToCart", {
+      content_ids: [product.id],
+      content_name: s.lang === "ar" && product.nameAr ? product.nameAr : product.name,
+      content_type: "product",
+      contents: [{ id: product.id, quantity }],
+      value: unitPrice * quantity * EGP_PER_USD,
+      currency: "EGP",
+    });
     if (mode === "checkout") {
       s.setCartOpen(false);
       navigate({ to: "/checkout" });
@@ -343,7 +366,17 @@ export function ProductDetail({
         },
         1,
       );
-      if (ok) added += 1;
+      if (ok) {
+        added += 1;
+        trackMetaEvent("AddToCart", {
+          content_ids: [item.id],
+          content_name: s.lang === "ar" && item.nameAr ? item.nameAr : item.name,
+          content_type: "product",
+          contents: [{ id: item.id, quantity: 1 }],
+          value: price * EGP_PER_USD,
+          currency: "EGP",
+        });
+      }
     }
     if (added === 0) toast.warning(copy.noStock);
     else toast.success(copy.addedToBag);

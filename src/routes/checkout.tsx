@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Copy, Smartphone, Wallet } from "lucide-react";
 import { EGP_PER_USD, shippingFor, STATIC_PRODUCTS, useStore } from "@/lib/store";
 import { BOSTA_SHIPPING_RATES } from "@/lib/shipping";
@@ -22,6 +22,7 @@ import {
   type PaymentSetting,
 } from "@/lib/manual-payments";
 import { toast } from "sonner";
+import { initMetaPixel, trackMetaEvent } from "@/utils/metaPixel";
 
 export const Route = createFileRoute("/checkout")({
   head: () => ({
@@ -46,6 +47,7 @@ const CITIES: Record<string, string> = {
 function Checkout() {
   const s = useStore();
   const nav = useNavigate();
+  const checkoutTracked = useRef(false);
   const [step, setStep] = useState(1);
   const [f, setF] = useState({
     name: "",
@@ -86,6 +88,20 @@ function Checkout() {
 
   const shipping = f.governorate ? shippingFor(f.governorate) : undefined;
   const total = s.subtotal * EGP_PER_USD + (shipping ?? 0);
+
+  useEffect(() => {
+    if (s.lines.length === 0 || checkoutTracked.current) return;
+    initMetaPixel();
+    const sent = trackMetaEvent("InitiateCheckout", {
+      content_ids: s.lines.map((line) => line.id),
+      contents: s.lines.map((line) => ({ id: line.id, quantity: line.qty })),
+      num_items: s.lines.reduce((sum, line) => sum + line.qty, 0),
+      value: s.subtotal * EGP_PER_USD,
+      currency: "EGP",
+    });
+    if (sent) checkoutTracked.current = true;
+  }, [s.lines, s.subtotal]);
+
   const up = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
 
   const addrOk =
