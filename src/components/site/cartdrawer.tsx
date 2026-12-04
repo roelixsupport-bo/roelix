@@ -2,9 +2,11 @@ import { Link } from "@tanstack/react-router";
 import { Minus, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { getMaxOrderQuantity, isSameCartLine, useStore, type CartLine } from "@/lib/store";
+import { useSiteSettings } from "@/lib/site-settings";
 
 export function CartDrawer() {
   const s = useStore();
+  const { settings } = useSiteSettings();
   if (!s.cartOpen) return null;
 
   return (
@@ -53,6 +55,7 @@ export function CartDrawer() {
               // would hand React two identical keys.
               key={`${l.id}|${l.size}|${l.color}|${l.unitPrice ?? "list"}`}
               line={l}
+              stockDisplayMode={settings?.stock_display_mode ?? "status_label"}
             />
           ))}
         </div>
@@ -85,7 +88,13 @@ export function CartDrawer() {
   );
 }
 
-function CartItem({ line }: { line: CartLine }) {
+function CartItem({
+  line,
+  stockDisplayMode,
+}: {
+  line: CartLine;
+  stockDisplayMode: "status_label" | "exact_count";
+}) {
   const s = useStore();
   const otherQuantity = s.lines
     .filter((item) => item.id === line.id && !isSameCartLine(item, line))
@@ -99,9 +108,13 @@ function CartItem({ line }: { line: CartLine }) {
 
   const warnLimit = () => {
     toast.warning(
-      s.lang === "ar"
-        ? `عذراً، الكمية المتاحة في المخزون هي ${line.product.stock} فقط`
-        : `Sorry, only ${line.product.stock} units are available in stock`,
+      stockDisplayMode === "exact_count"
+        ? s.lang === "ar"
+          ? `عذراً، الكمية المتاحة في المخزون هي ${line.product.stock} فقط`
+          : `Sorry, only ${line.product.stock} units are available in stock`
+        : s.lang === "ar"
+          ? "عذراً، لا يمكن إضافة كمية أكبر من المتاح لهذا المنتج."
+          : "Sorry, you cannot add more than the available quantity for this item.",
     );
   };
 

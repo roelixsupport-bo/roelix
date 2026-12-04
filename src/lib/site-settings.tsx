@@ -16,6 +16,13 @@ export const SITE_BRANDING_TYPES = ["image/jpeg", "image/png", "image/webp"] as 
 export const SITE_SETTINGS_CHANGED_EVENT = "roelix-site-settings-changed";
 export const DEFAULT_LOGO_DESKTOP_SIZE = { width: 200, height: 64 };
 export const DEFAULT_LOGO_MOBILE_SIZE = { width: 136, height: 44 };
+export const DEFAULT_STOCK_STATUS_SETTINGS = {
+  stock_in_label_en: "In Stock",
+  stock_in_label_ar: "متوفر",
+  stock_out_label_en: "Out of Stock",
+  stock_out_label_ar: "غير متوفر",
+  stock_display_mode: "status_label",
+} as const;
 
 export type StorefrontCategory = {
   id: string;
@@ -169,9 +176,23 @@ export type SiteSettings = {
   support_phone_visible: boolean;
   support_whatsapp: string;
   support_whatsapp_visible: boolean;
+  stock_in_label_en: string;
+  stock_in_label_ar: string;
+  stock_out_label_en: string;
+  stock_out_label_ar: string;
+  stock_display_mode: "status_label" | "exact_count";
   storefront_content: StorefrontContent;
   updated_at: string;
 };
+
+export type StockStatusSettings = Pick<
+  SiteSettings,
+  | "stock_in_label_en"
+  | "stock_in_label_ar"
+  | "stock_out_label_en"
+  | "stock_out_label_ar"
+  | "stock_display_mode"
+>;
 
 export type SupportContactSettings = Pick<
   SiteSettings,
@@ -205,12 +226,14 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
     const { data, error } = await supabase
       .from("site_settings")
       .select(
-        "logo_url, favicon_url, logo_desktop_width_px, logo_desktop_height_px, logo_mobile_width_px, logo_mobile_height_px, support_email, support_email_visible, support_phone, support_phone_visible, support_whatsapp, support_whatsapp_visible, storefront_content, updated_at",
+        "logo_url, favicon_url, logo_desktop_width_px, logo_desktop_height_px, logo_mobile_width_px, logo_mobile_height_px, support_email, support_email_visible, support_phone, support_phone_visible, support_whatsapp, support_whatsapp_visible, stock_in_label_en, stock_in_label_ar, stock_out_label_en, stock_out_label_ar, stock_display_mode, storefront_content, updated_at",
       )
       .eq("id", 1)
       .maybeSingle();
     if (error) throw error;
 
+    const stockDisplayMode: StockStatusSettings["stock_display_mode"] =
+      data?.stock_display_mode === "exact_count" ? "exact_count" : "status_label";
     const next = data
       ? {
           logo_url: data.logo_url,
@@ -225,6 +248,15 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
           support_phone_visible: data.support_phone_visible ?? false,
           support_whatsapp: data.support_whatsapp ?? "",
           support_whatsapp_visible: data.support_whatsapp_visible ?? false,
+          stock_in_label_en:
+            data.stock_in_label_en ?? DEFAULT_STOCK_STATUS_SETTINGS.stock_in_label_en,
+          stock_in_label_ar:
+            data.stock_in_label_ar ?? DEFAULT_STOCK_STATUS_SETTINGS.stock_in_label_ar,
+          stock_out_label_en:
+            data.stock_out_label_en ?? DEFAULT_STOCK_STATUS_SETTINGS.stock_out_label_en,
+          stock_out_label_ar:
+            data.stock_out_label_ar ?? DEFAULT_STOCK_STATUS_SETTINGS.stock_out_label_ar,
+          stock_display_mode: stockDisplayMode,
           storefront_content: normalizeStorefrontContent(data.storefront_content),
           updated_at: data.updated_at,
         }
@@ -351,6 +383,41 @@ export async function saveSupportContacts(settings: SupportContactSettings): Pro
     .upsert({ id: 1, ...settings, updated_at: new Date().toISOString() }, { onConflict: "id" });
   if (error) throw error;
   window.dispatchEvent(new Event(SITE_SETTINGS_CHANGED_EVENT));
+}
+
+export async function saveStockStatusSettings(settings: StockStatusSettings): Promise<void> {
+  const { error } = await supabase
+    .from("site_settings")
+    .upsert({ id: 1, ...settings, updated_at: new Date().toISOString() }, { onConflict: "id" });
+  if (error) throw error;
+  window.dispatchEvent(new Event(SITE_SETTINGS_CHANGED_EVENT));
+}
+
+export function stockStatusLabel(
+  stock: number,
+  language: "en" | "ar",
+  settings?: Partial<StockStatusSettings> | null,
+): string {
+  const isArabic = language === "ar";
+  if (stock <= 0) {
+    const label = isArabic ? settings?.stock_out_label_ar : settings?.stock_out_label_en;
+    return (
+      label?.trim() ||
+      (isArabic
+        ? DEFAULT_STOCK_STATUS_SETTINGS.stock_out_label_ar
+        : DEFAULT_STOCK_STATUS_SETTINGS.stock_out_label_en)
+    );
+  }
+  if (settings?.stock_display_mode === "exact_count") {
+    return isArabic ? `متوفر في المخزون (${stock})` : `Available in stock (${stock})`;
+  }
+  const label = isArabic ? settings?.stock_in_label_ar : settings?.stock_in_label_en;
+  return (
+    label?.trim() ||
+    (isArabic
+      ? DEFAULT_STOCK_STATUS_SETTINGS.stock_in_label_ar
+      : DEFAULT_STOCK_STATUS_SETTINGS.stock_in_label_en)
+  );
 }
 
 type LogoDimensionStyles = CSSProperties & {

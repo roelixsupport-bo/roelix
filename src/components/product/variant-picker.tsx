@@ -46,7 +46,8 @@ export function variantOptionClassName(active: boolean, selectable: boolean): st
  * Every option reads its own live stock from the variant matrix (which is the
  * Supabase `product_variants` table, refreshed by the store's realtime
  * subscription): sold-out choices remain selectable so the main availability
- * status can report the selected variant, while low stock advertises its count.
+ * status can report the selected variant. Exact remaining counts are opt-in
+ * through the storefront stock display setting.
  *
  * Products that only carry sizes (or only dimensions) render a single group; the
  * component adapts to whichever axes the matrix actually has.
@@ -56,11 +57,13 @@ export function VariantPicker({
   selection,
   onSelect,
   isArabic,
+  stockDisplayMode = "status_label",
 }: {
   variants: ProductVariant[];
   selection: VariantSelection;
   onSelect: (next: VariantSelection) => void;
   isArabic: boolean;
+  stockDisplayMode?: "status_label" | "exact_count";
 }) {
   const sizes = distinctVariantValues(variants, "sizeName");
   const dimensions = distinctVariantValues(variants, "dimension");
@@ -83,9 +86,9 @@ export function VariantPicker({
   const isActive = (current: string, option: string) =>
     current.trim().toLowerCase() === option.toLowerCase();
 
-  /** Show a remaining count near the end of the run; otherwise keep the option clean. */
+  /** Show a remaining count only when the storefront is configured for exact counts. */
   const stockCaption = (stock: number, active: boolean): { text: string; tone: string } | null => {
-    if (stock === 0) return null;
+    if (stockDisplayMode !== "exact_count" || stock === 0) return null;
     if (stock <= LOW_STOCK_THRESHOLD) {
       return { text: copy.left(stock), tone: active ? "text-navy-foreground/75" : "text-gold" };
     }

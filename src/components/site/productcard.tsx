@@ -2,9 +2,11 @@ import { Link } from "@tanstack/react-router";
 import { Heart } from "lucide-react";
 import { recordProductInteraction } from "@/lib/local-data";
 import { useStore, type Product } from "@/lib/store";
+import { stockStatusLabel, useSiteSettings } from "@/lib/site-settings";
 
 export function ProductCard({ p }: { p: Product }) {
   const s = useStore();
+  const { settings } = useSiteSettings();
   const wished = s.wishlist.includes(p.id);
 
   return (
@@ -24,7 +26,7 @@ export function ProductCard({ p }: { p: Product }) {
             className="aspect-square w-full object-cover transition duration-[1.2s] group-hover:scale-105 sm:aspect-[4/5]"
           />
         </Link>
-        
+
         {/* زر المفضلة (Wishlist) */}
         <button
           onClick={() => s.toggleWish(p.id)}
@@ -40,7 +42,7 @@ export function ProductCard({ p }: { p: Product }) {
         <p className="eyebrow line-clamp-1 text-[clamp(0.56rem,1vw,0.75rem)] uppercase tracking-[0.12em] text-muted-foreground">
           {p.category}
         </p>
-        
+
         <Link
           to="/product/$id"
           params={{ id: p.id }}
@@ -49,9 +51,18 @@ export function ProductCard({ p }: { p: Product }) {
         >
           {s.lang === "ar" ? p.nameAr : p.name}
         </Link>
-        
+
         <p className="mt-1 text-[clamp(0.68rem,1vw,0.875rem)] font-medium text-foreground">
           {s.fmt(p.price)}
+        </p>
+        <p
+          role="status"
+          dir={s.lang === "ar" ? "rtl" : "ltr"}
+          className={`mt-1 text-[0.65rem] font-semibold ${
+            p.stock > 0 ? "text-emerald-700" : "text-destructive"
+          }`}
+        >
+          {stockStatusLabel(p.stock, s.lang, settings)}
         </p>
       </div>
     </div>

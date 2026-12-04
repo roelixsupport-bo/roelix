@@ -37,6 +37,7 @@ function Harness({ initial }: { initial: VariantSelection }) {
         selection={selection}
         onSelect={setSelection}
         isArabic={false}
+        stockDisplayMode="exact_count"
       />
       <output data-testid="picked">{`${selection.sizeName}|${selection.dimension}`}</output>
     </>
@@ -119,11 +120,30 @@ describe("variant picker independence", () => {
         selection={{ sizeName: "Standard", dimension: "50 × 70 cm" }}
         onSelect={() => {}}
         isArabic={false}
+        stockDisplayMode="exact_count"
       />,
     );
 
     expect(screen.getByRole("button", { name: /^50 × 70 cm/ }).textContent).toContain("2 left");
     // 42 units in that size, so the size button stays quiet.
+    expect(screen.getByRole("button", { name: "Standard" }).textContent).not.toContain("left");
+  });
+
+  it("does not show remaining inventory numbers in status-label mode", () => {
+    const scarce: ProductVariant[] = [
+      pillow("std-5070", "Standard", "50 × 70 cm", 2),
+      pillow("std-7070", "Standard", "70 × 70 cm", 40),
+    ];
+    render(
+      <VariantPicker
+        variants={scarce}
+        selection={{ sizeName: "Standard", dimension: "50 × 70 cm" }}
+        onSelect={() => {}}
+        isArabic={false}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "50 × 70 cm" }).textContent).not.toContain("2");
     expect(screen.getByRole("button", { name: "Standard" }).textContent).not.toContain("left");
   });
 });

@@ -27,6 +27,7 @@ import {
   type VariantSelection,
 } from "@/lib/product-variants";
 import { EGP_PER_USD, getMaxOrderQuantity, useStore, type Product } from "@/lib/store";
+import { stockStatusLabel, useSiteSettings } from "@/lib/site-settings";
 import { cn } from "@/lib/utils";
 
 /**
@@ -52,8 +53,6 @@ const COPY = {
     quantity: "Quantity",
     addToBag: "Add to bag",
     buyNow: "Buy it now",
-    inStockCount: (count: number) => `Available in stock (${count})`,
-    outOfStock: "Out of stock",
     soldOut: "Sold out",
     savePercent: (percent: number) => `Save ${percent}%`,
     details: "Product details",
@@ -76,6 +75,7 @@ const COPY = {
     addSet: "Add the set",
     addedToBag: "Added to your bag",
     limitReached: (max: number) => `Your bag already holds the full available quantity (${max}).`,
+    limitReachedGeneric: "Your bag already holds the available quantity for this option.",
     noStock: "This option is currently unavailable.",
     sku: "SKU",
     ratingSummary: (count: number, average: string) =>
@@ -93,8 +93,6 @@ const COPY = {
     quantity: "الكمية",
     addToBag: "أضف إلى الحقيبة",
     buyNow: "اشترِ الآن",
-    inStockCount: (count: number) => `متوفر في المخزون (${count})`,
-    outOfStock: "نفذت الكمية",
     soldOut: "نفذت",
     savePercent: (percent: number) => `وفّر ${percent}%`,
     details: "تفاصيل المنتج",
@@ -117,6 +115,7 @@ const COPY = {
     addSet: "أضف الطقم",
     addedToBag: "تمت الإضافة إلى الحقيبة",
     limitReached: (max: number) => `حقيبتك تحتوي على الكمية القصوى المتاحة (${max}).`,
+    limitReachedGeneric: "حقيبتك تحتوي على الكمية المتاحة لهذا الخيار.",
     noStock: "هذا الخيار غير متوفر حالياً.",
     sku: "رمز المنتج",
     ratingSummary: (count: number, average: string) => `${count} تقييم بمتوسط ${average} من 5`,
@@ -166,6 +165,7 @@ export function ProductDetail({
   seoData?: ProductSeoData | null;
 }) {
   const s = useStore();
+  const { settings } = useSiteSettings();
   const navigate = useNavigate();
   const copy = COPY[s.lang];
 
@@ -271,6 +271,10 @@ export function ProductDetail({
     Boolean(selection?.dimension) &&
     !activeVariant;
   const availableStock = combinationUnavailable ? 0 : (activeVariant?.stock ?? product?.stock ?? 0);
+  const limitReachedMessage =
+    settings?.stock_display_mode === "exact_count"
+      ? copy.limitReached(getMaxOrderQuantity(availableStock))
+      : copy.limitReachedGeneric;
   const sku = activeVariant?.sku ?? product?.sku ?? null;
 
   const inBagForSize = product
@@ -304,7 +308,7 @@ export function ProductDetail({
       quantity,
     );
     if (!added) {
-      toast.warning(copy.limitReached(getMaxOrderQuantity(availableStock)));
+      toast.warning(limitReachedMessage);
       return;
     }
     if (mode === "checkout") {
@@ -316,7 +320,7 @@ export function ProductDetail({
   const changeQuantity = (next: number) => {
     if (!Number.isFinite(next)) return;
     if (next > maxAddable) {
-      toast.warning(copy.limitReached(getMaxOrderQuantity(availableStock)));
+      toast.warning(limitReachedMessage);
       setQuantity(Math.max(1, maxAddable || 1));
       return;
     }
@@ -389,7 +393,7 @@ export function ProductDetail({
    * always agree, so the colour reads as a status rather than decoration.
    */
   const stockStatus =
-    availableStock === 0
+    availableStock <= 0
       ? {
           text: "text-destructive",
           dot: "bg-destructive",
@@ -406,12 +410,11 @@ export function ProductDetail({
             halo: "bg-emerald-500/60",
             glow: "ring-emerald-500/25",
           };
-  // Always the exact figure for the selected variant, per the buying brief.
+  // The selected variant controls availability; the storefront setting controls
+  // whether shoppers see a label or the exact quantity.
   const stockLabel = combinationUnavailable
     ? copy.combinationUnavailable
-    : availableStock === 0
-      ? copy.outOfStock
-      : copy.inStockCount(availableStock);
+    : stockStatusLabel(availableStock, s.lang, settings);
 
   const detailSpecs: Array<{ label: string; value: string }> = [
     { label: copy.origin, value: product.origin },
@@ -661,6 +664,7 @@ export function ProductDetail({
                 selection={pickerSelection}
                 onSelect={setSelection}
                 isArabic={s.lang === "ar"}
+                stockDisplayMode={settings?.stock_display_mode ?? "status_label"}
               />
             ) : sizes.length > 0 ? (
               <fieldset>
@@ -791,7 +795,7 @@ export function ProductDetail({
 
             {maxAddable === 0 && availableStock > 0 && (
               <p role="status" className="mt-2 text-xs text-muted-foreground">
-                {copy.limitReached(getMaxOrderQuantity(availableStock))}
+                {limitReachedMessage}
               </p>
             )}
           </div>
