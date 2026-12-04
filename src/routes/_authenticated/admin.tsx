@@ -47,6 +47,7 @@ import { HeroSlidesPanel } from "@/components/admin/hero-slides-panel";
 import { PaymentSettingsPanel } from "@/components/admin/payment-settings-panel";
 import { PaymentReceiptLink } from "@/components/admin/payment-receipt-link";
 import { SiteBrandingSettings } from "@/components/admin/site-branding-settings";
+import { SupportContactSettings } from "@/components/admin/support-contact-settings";
 import { StorefrontContentSettings } from "@/components/admin/storefront-content-settings";
 import { PromoSlidesPanel } from "@/components/admin/promo-slides-panel";
 import { HeaderNavigationPanel } from "@/components/admin/header-navigation-panel";
@@ -1210,6 +1211,7 @@ function Admin() {
         <section className="mt-6 max-w-2xl space-y-5 border p-6" aria-label={text.settings}>
           <StorefrontContentSettings isArabic={isArabic} />
           <SiteBrandingSettings isArabic={isArabic} />
+          <SupportContactSettings isArabic={isArabic} />
           <div className="space-y-5 border-t pt-6">
             <div>
               <h3 className="font-serif text-2xl">{text.bundleSettingsTitle}</h3>

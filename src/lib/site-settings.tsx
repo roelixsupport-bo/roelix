@@ -7,7 +7,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { CATEGORIES } from "@/lib/store";
+import { CATEGORIES, STORE_SUPPORT_EMAIL } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
 
 export const SITE_BRANDING_BUCKET = "site-branding";
@@ -163,9 +163,25 @@ export type SiteSettings = {
   logo_desktop_height_px: number;
   logo_mobile_width_px: number;
   logo_mobile_height_px: number;
+  support_email: string;
+  support_email_visible: boolean;
+  support_phone: string;
+  support_phone_visible: boolean;
+  support_whatsapp: string;
+  support_whatsapp_visible: boolean;
   storefront_content: StorefrontContent;
   updated_at: string;
 };
+
+export type SupportContactSettings = Pick<
+  SiteSettings,
+  | "support_email"
+  | "support_email_visible"
+  | "support_phone"
+  | "support_phone_visible"
+  | "support_whatsapp"
+  | "support_whatsapp_visible"
+>;
 
 export type LogoDimensionSettings = Pick<
   SiteSettings,
@@ -189,7 +205,7 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
     const { data, error } = await supabase
       .from("site_settings")
       .select(
-        "logo_url, favicon_url, logo_desktop_width_px, logo_desktop_height_px, logo_mobile_width_px, logo_mobile_height_px, storefront_content, updated_at",
+        "logo_url, favicon_url, logo_desktop_width_px, logo_desktop_height_px, logo_mobile_width_px, logo_mobile_height_px, support_email, support_email_visible, support_phone, support_phone_visible, support_whatsapp, support_whatsapp_visible, storefront_content, updated_at",
       )
       .eq("id", 1)
       .maybeSingle();
@@ -203,6 +219,12 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
           logo_desktop_height_px: data.logo_desktop_height_px ?? DEFAULT_LOGO_DESKTOP_SIZE.height,
           logo_mobile_width_px: data.logo_mobile_width_px ?? DEFAULT_LOGO_MOBILE_SIZE.width,
           logo_mobile_height_px: data.logo_mobile_height_px ?? DEFAULT_LOGO_MOBILE_SIZE.height,
+          support_email: data.support_email ?? STORE_SUPPORT_EMAIL,
+          support_email_visible: data.support_email_visible ?? true,
+          support_phone: data.support_phone ?? "",
+          support_phone_visible: data.support_phone_visible ?? false,
+          support_whatsapp: data.support_whatsapp ?? "",
+          support_whatsapp_visible: data.support_whatsapp_visible ?? false,
           storefront_content: normalizeStorefrontContent(data.storefront_content),
           updated_at: data.updated_at,
         }
@@ -316,6 +338,14 @@ export async function saveSiteSettings(settings: {
   logo_mobile_width_px: number;
   logo_mobile_height_px: number;
 }): Promise<void> {
+  const { error } = await supabase
+    .from("site_settings")
+    .upsert({ id: 1, ...settings, updated_at: new Date().toISOString() }, { onConflict: "id" });
+  if (error) throw error;
+  window.dispatchEvent(new Event(SITE_SETTINGS_CHANGED_EVENT));
+}
+
+export async function saveSupportContacts(settings: SupportContactSettings): Promise<void> {
   const { error } = await supabase
     .from("site_settings")
     .upsert({ id: 1, ...settings, updated_at: new Date().toISOString() }, { onConflict: "id" });

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
-import { Facebook, Instagram, Twitter } from "lucide-react";
+import { Facebook, Instagram, Mail, MessageCircle, Phone, Twitter } from "lucide-react";
 import { toast } from "sonner";
 import { saveLocalEmailPreferences } from "@/lib/local-data";
 import { STORE_SUPPORT_EMAIL, useStore } from "@/lib/store";
@@ -11,6 +11,9 @@ const FOOTER_COPY = {
     hello: "Come Say Hi",
     intro: "A little more comfort, thoughtfully made for your home.",
     contact: "Contact us",
+    emailSupport: "Email support",
+    phoneSupport: "Call support",
+    whatsappSupport: "WhatsApp support",
     tagline: "Hotel-grade bedding and linens, woven for the art of living well.",
     about: "About",
     home: "Home",
@@ -37,6 +40,9 @@ const FOOTER_COPY = {
     hello: "نسعد بتواصلك",
     intro: "راحة إضافية صُممت بعناية لتناسب منزلك.",
     contact: "تواصل معنا",
+    emailSupport: "راسل الدعم",
+    phoneSupport: "اتصل بالدعم",
+    whatsappSupport: "تواصل عبر واتساب",
     tagline: "مفروشات فندقية فاخرة منسوجة لتجعل الراحة أسلوب حياة.",
     about: "عن ROELIX",
     home: "الرئيسية",
@@ -67,6 +73,14 @@ export function Footer() {
   const [email, setEmail] = useState("");
   const text = FOOTER_COPY[lang];
   const socialLinks = settings?.storefront_content.socialLinks;
+  const supportEmail = settings?.support_email.trim() || STORE_SUPPORT_EMAIL;
+  const emailVisible = settings?.support_email_visible ?? true;
+  const supportPhone = settings?.support_phone.trim() ?? "";
+  const supportPhoneHref = supportPhone.replace(/[^\d+]/g, "");
+  const phoneVisible = settings?.support_phone_visible === true && supportPhoneHref.length > 0;
+  const supportWhatsapp = settings?.support_whatsapp.trim() ?? "";
+  const whatsappDigits = supportWhatsapp.replace(/\D/g, "");
+  const whatsappVisible = settings?.support_whatsapp_visible === true && whatsappDigits.length > 0;
 
   function subscribe(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -94,12 +108,53 @@ export function Footer() {
         <div className="mx-auto grid max-w-7xl items-center gap-4 px-5 py-7 sm:px-6 md:grid-cols-[auto_1fr_auto] md:gap-8">
           <h2 className="font-serif text-3xl text-foreground sm:text-4xl">{text.hello}</h2>
           <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">{text.intro}</p>
-          <a
-            href={`mailto:${STORE_SUPPORT_EMAIL}`}
-            className="luxury-rounded inline-flex min-h-12 items-center justify-center rounded-none bg-navy px-7 py-3 text-sm font-semibold text-navy-foreground transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg active:scale-95"
-          >
-            {text.contact}
-          </a>
+          <div className="flex flex-col items-center gap-2 md:items-end">
+            {emailVisible && supportEmail && (
+              <>
+                <a
+                  href={`mailto:${encodeURIComponent(supportEmail)}`}
+                  className="luxury-rounded inline-flex min-h-12 items-center justify-center rounded-none bg-navy px-7 py-3 text-sm font-semibold text-navy-foreground transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg active:scale-95"
+                >
+                  {text.contact}
+                </a>
+                <a
+                  href={`mailto:${encodeURIComponent(supportEmail)}`}
+                  className="inline-flex items-center gap-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  <Mail size={14} aria-hidden="true" />
+                  <span dir="ltr">{supportEmail}</span>
+                </a>
+              </>
+            )}
+            {(phoneVisible || whatsappVisible) && (
+              <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 md:justify-end">
+                {phoneVisible && (
+                  <a
+                    href={`tel:${supportPhoneHref}`}
+                    className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    <Phone size={14} aria-hidden="true" />
+                    <span>
+                      {text.phoneSupport}: <bdi dir="ltr">{supportPhone}</bdi>
+                    </span>
+                  </a>
+                )}
+                {whatsappVisible && (
+                  <a
+                    href={`https://wa.me/${whatsappDigits}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    <MessageCircle size={14} aria-hidden="true" />
+                    <span>
+                      {text.whatsappSupport}: <bdi dir="ltr">{supportWhatsapp}</bdi>
+                    </span>
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -163,12 +218,14 @@ export function Footer() {
           >
             {text.returns}
           </Link>
-          <a
-            href={`mailto:${STORE_SUPPORT_EMAIL}`}
-            className="block break-words text-muted-foreground transition-colors hover:text-foreground"
-          >
-            Contact
-          </a>
+          {emailVisible && (
+            <a
+              href={`mailto:${encodeURIComponent(supportEmail)}`}
+              className="block break-words text-muted-foreground transition-colors hover:text-foreground"
+            >
+              {text.contact}
+            </a>
+          )}
         </nav>
 
         <nav aria-label="Policies" className="space-y-3 text-sm md:col-span-1">
