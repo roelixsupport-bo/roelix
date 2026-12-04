@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { CATEGORIES } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
 
@@ -6,6 +14,8 @@ export const SITE_BRANDING_BUCKET = "site-branding";
 export const SITE_BRANDING_MAX_BYTES = 5 * 1024 * 1024;
 export const SITE_BRANDING_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export const SITE_SETTINGS_CHANGED_EVENT = "roelix-site-settings-changed";
+export const DEFAULT_LOGO_DESKTOP_SIZE = { width: 200, height: 64 };
+export const DEFAULT_LOGO_MOBILE_SIZE = { width: 136, height: 44 };
 
 export type StorefrontCategory = {
   id: string;
@@ -149,9 +159,21 @@ export const DEFAULT_STOREFRONT_CONTENT: StorefrontContent = {
 export type SiteSettings = {
   logo_url: string | null;
   favicon_url: string | null;
+  logo_desktop_width_px: number;
+  logo_desktop_height_px: number;
+  logo_mobile_width_px: number;
+  logo_mobile_height_px: number;
   storefront_content: StorefrontContent;
   updated_at: string;
 };
+
+export type LogoDimensionSettings = Pick<
+  SiteSettings,
+  | "logo_desktop_width_px"
+  | "logo_desktop_height_px"
+  | "logo_mobile_width_px"
+  | "logo_mobile_height_px"
+>;
 
 type SiteSettingsContextValue = {
   settings: SiteSettings | null;
@@ -166,7 +188,9 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
   const reload = useCallback(async () => {
     const { data, error } = await supabase
       .from("site_settings")
-      .select("logo_url, favicon_url, storefront_content, updated_at")
+      .select(
+        "logo_url, favicon_url, logo_desktop_width_px, logo_desktop_height_px, logo_mobile_width_px, logo_mobile_height_px, storefront_content, updated_at",
+      )
       .eq("id", 1)
       .maybeSingle();
     if (error) throw error;
@@ -175,6 +199,10 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
       ? {
           logo_url: data.logo_url,
           favicon_url: data.favicon_url,
+          logo_desktop_width_px: data.logo_desktop_width_px ?? DEFAULT_LOGO_DESKTOP_SIZE.width,
+          logo_desktop_height_px: data.logo_desktop_height_px ?? DEFAULT_LOGO_DESKTOP_SIZE.height,
+          logo_mobile_width_px: data.logo_mobile_width_px ?? DEFAULT_LOGO_MOBILE_SIZE.width,
+          logo_mobile_height_px: data.logo_mobile_height_px ?? DEFAULT_LOGO_MOBILE_SIZE.height,
           storefront_content: normalizeStorefrontContent(data.storefront_content),
           updated_at: data.updated_at,
         }
@@ -283,12 +311,34 @@ export async function uploadBrandingImage(file: File, kind: "logo" | "favicon"):
 export async function saveSiteSettings(settings: {
   logo_url: string | null;
   favicon_url: string | null;
+  logo_desktop_width_px: number;
+  logo_desktop_height_px: number;
+  logo_mobile_width_px: number;
+  logo_mobile_height_px: number;
 }): Promise<void> {
   const { error } = await supabase
     .from("site_settings")
     .upsert({ id: 1, ...settings, updated_at: new Date().toISOString() }, { onConflict: "id" });
   if (error) throw error;
   window.dispatchEvent(new Event(SITE_SETTINGS_CHANGED_EVENT));
+}
+
+type LogoDimensionStyles = CSSProperties & {
+  "--logo-desktop-width": string;
+  "--logo-desktop-height": string;
+  "--logo-mobile-width": string;
+  "--logo-mobile-height": string;
+};
+
+export function logoDimensionStyles(
+  settings: Partial<LogoDimensionSettings> | null | undefined,
+): LogoDimensionStyles {
+  return {
+    "--logo-desktop-width": `${settings?.logo_desktop_width_px ?? DEFAULT_LOGO_DESKTOP_SIZE.width}px`,
+    "--logo-desktop-height": `${settings?.logo_desktop_height_px ?? DEFAULT_LOGO_DESKTOP_SIZE.height}px`,
+    "--logo-mobile-width": `${settings?.logo_mobile_width_px ?? DEFAULT_LOGO_MOBILE_SIZE.width}px`,
+    "--logo-mobile-height": `${settings?.logo_mobile_height_px ?? DEFAULT_LOGO_MOBILE_SIZE.height}px`,
+  };
 }
 
 export async function saveStorefrontContent(content: StorefrontContent): Promise<void> {
@@ -352,15 +402,15 @@ function normalizeStorefrontContent(value: unknown): StorefrontContent {
           typeof section.visible === "boolean",
       )
     : DEFAULT_STOREFRONT_CONTENT.productSections;
-    const marquee: Partial<StorefrontContent["marquee"]> =
-      content.marquee && typeof content.marquee === "object" ? content.marquee : {};
-    const marqueeItems: StorefrontMarqueeItem[] = Array.isArray(marquee.items)
-      ? marquee.items.filter(
-          (item): item is StorefrontMarqueeItem =>
-            typeof item?.id === "string" &&
-            (item.type === "image" || item.type === "video" || item.type === "text"),
-        )
-      : DEFAULT_STOREFRONT_CONTENT.marquee.items;
+  const marquee: Partial<StorefrontContent["marquee"]> =
+    content.marquee && typeof content.marquee === "object" ? content.marquee : {};
+  const marqueeItems: StorefrontMarqueeItem[] = Array.isArray(marquee.items)
+    ? marquee.items.filter(
+        (item): item is StorefrontMarqueeItem =>
+          typeof item?.id === "string" &&
+          (item.type === "image" || item.type === "video" || item.type === "text"),
+      )
+    : DEFAULT_STOREFRONT_CONTENT.marquee.items;
 
   return {
     navVisible: typeof content.navVisible === "boolean" ? content.navVisible : true,

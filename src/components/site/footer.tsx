@@ -4,7 +4,7 @@ import { Facebook, Instagram, Twitter } from "lucide-react";
 import { toast } from "sonner";
 import { saveLocalEmailPreferences } from "@/lib/local-data";
 import { STORE_SUPPORT_EMAIL, useStore } from "@/lib/store";
-import { useSiteSettings } from "@/lib/site-settings";
+import { logoDimensionStyles, useSiteSettings } from "@/lib/site-settings";
 
 const FOOTER_COPY = {
   en: {
@@ -87,6 +87,7 @@ export function Footer() {
   return (
     <footer
       dir={lang === "ar" ? "rtl" : "ltr"}
+      style={logoDimensionStyles(settings)}
       className="mt-16 border-t border-border bg-secondary text-foreground sm:mt-24"
     >
       <div className="border-b border-border">
@@ -102,13 +103,13 @@ export function Footer() {
         </div>
       </div>
 
-      <div className="mx-auto grid max-w-7xl gap-x-8 gap-y-10 px-5 py-10 sm:px-6 sm:py-14 md:grid-cols-7">
-        <div className="space-y-3 md:col-span-1">
+      <div className="mx-auto grid max-w-7xl gap-x-8 gap-y-10 px-5 py-10 sm:px-6 sm:py-14 md:grid-cols-8">
+        <div className="space-y-3 md:col-span-2">
           {settings?.logo_url ? (
             <img
               src={settings.logo_url}
               alt="ROELIX"
-              className="max-h-12 max-w-40 object-contain"
+              className="h-[var(--logo-mobile-height)] w-[var(--logo-mobile-width)] object-contain md:h-[var(--logo-desktop-height)] md:w-[var(--logo-desktop-width)]"
             />
           ) : (
             <p className="font-serif text-2xl font-bold tracking-[0.2em] text-foreground">ROELIX</p>

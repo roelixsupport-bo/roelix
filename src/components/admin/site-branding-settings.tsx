@@ -2,10 +2,13 @@ import { useEffect, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 
 import {
+  DEFAULT_LOGO_DESKTOP_SIZE,
+  DEFAULT_LOGO_MOBILE_SIZE,
   saveSiteSettings,
   uploadBrandingImage,
   useSiteSettings,
   validateBrandingImage,
+  type LogoDimensionSettings,
 } from "@/lib/site-settings";
 
 const COPY = {
@@ -21,6 +24,12 @@ const COPY = {
     loadError: "Could not load current branding.",
     error: "Could not save store branding.",
     preview: "Current preview",
+    logoSizeTitle: "Responsive logo size",
+    desktop: "Desktop",
+    mobile: "Mobile",
+    width: "Width (px)",
+    height: "Height (px)",
+    invalidSize: "Logo dimensions must be whole numbers within the stated ranges.",
   },
   ar: {
     title: "شعار المتجر وأيقونة الموقع",
@@ -34,6 +43,12 @@ const COPY = {
     loadError: "تعذّر تحميل الهوية البصرية الحالية.",
     error: "تعذّر حفظ هوية المتجر.",
     preview: "معاينة حالية",
+    logoSizeTitle: "مقاسات الشعار حسب الشاشة",
+    desktop: "الكمبيوتر",
+    mobile: "الموبايل",
+    width: "العرض (بكسل)",
+    height: "الارتفاع (بكسل)",
+    invalidSize: "يجب أن تكون مقاسات الشعار أرقامًا صحيحة ضمن الحدود الموضحة.",
   },
 } as const;
 
@@ -48,6 +63,22 @@ export function SiteBrandingSettings({ isArabic }: SiteBrandingSettingsProps) {
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [faviconPreview, setFaviconPreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [logoSize, setLogoSize] = useState<LogoDimensionSettings>({
+    logo_desktop_width_px: DEFAULT_LOGO_DESKTOP_SIZE.width,
+    logo_desktop_height_px: DEFAULT_LOGO_DESKTOP_SIZE.height,
+    logo_mobile_width_px: DEFAULT_LOGO_MOBILE_SIZE.width,
+    logo_mobile_height_px: DEFAULT_LOGO_MOBILE_SIZE.height,
+  });
+
+  useEffect(() => {
+    if (!settings) return;
+    setLogoSize({
+      logo_desktop_width_px: settings.logo_desktop_width_px,
+      logo_desktop_height_px: settings.logo_desktop_height_px,
+      logo_mobile_width_px: settings.logo_mobile_width_px,
+      logo_mobile_height_px: settings.logo_mobile_height_px,
+    });
+  }, [settings]);
 
   useEffect(() => {
     return () => {
@@ -80,6 +111,23 @@ export function SiteBrandingSettings({ isArabic }: SiteBrandingSettingsProps) {
       toast.error(text.loadError);
       return;
     }
+    if (
+      !Number.isInteger(logoSize.logo_desktop_width_px) ||
+      logoSize.logo_desktop_width_px < 40 ||
+      logoSize.logo_desktop_width_px > 500 ||
+      !Number.isInteger(logoSize.logo_desktop_height_px) ||
+      logoSize.logo_desktop_height_px < 20 ||
+      logoSize.logo_desktop_height_px > 180 ||
+      !Number.isInteger(logoSize.logo_mobile_width_px) ||
+      logoSize.logo_mobile_width_px < 40 ||
+      logoSize.logo_mobile_width_px > 320 ||
+      !Number.isInteger(logoSize.logo_mobile_height_px) ||
+      logoSize.logo_mobile_height_px < 20 ||
+      logoSize.logo_mobile_height_px > 120
+    ) {
+      toast.error(text.invalidSize);
+      return;
+    }
     setSaving(true);
     try {
       const [logoUrl, faviconUrl] = await Promise.all([
@@ -89,6 +137,7 @@ export function SiteBrandingSettings({ isArabic }: SiteBrandingSettingsProps) {
       await saveSiteSettings({
         logo_url: logoUrl,
         favicon_url: faviconUrl,
+        ...logoSize,
       });
       await reload();
       setLogoFile(null);
@@ -140,12 +189,113 @@ export function SiteBrandingSettings({ isArabic }: SiteBrandingSettingsProps) {
               isArabic={isArabic}
             />
           </div>
+          <fieldset className="space-y-3">
+            <legend className="eyebrow">{text.logoSizeTitle}</legend>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <LogoSizeFields
+                title={text.desktop}
+                widthLabel={text.width}
+                heightLabel={text.height}
+                width={logoSize.logo_desktop_width_px}
+                height={logoSize.logo_desktop_height_px}
+                minWidth={40}
+                maxWidth={500}
+                minHeight={20}
+                maxHeight={180}
+                disabled={saving}
+                onWidthChange={(logo_desktop_width_px) =>
+                  setLogoSize((current) => ({ ...current, logo_desktop_width_px }))
+                }
+                onHeightChange={(logo_desktop_height_px) =>
+                  setLogoSize((current) => ({ ...current, logo_desktop_height_px }))
+                }
+              />
+              <LogoSizeFields
+                title={text.mobile}
+                widthLabel={text.width}
+                heightLabel={text.height}
+                width={logoSize.logo_mobile_width_px}
+                height={logoSize.logo_mobile_height_px}
+                minWidth={40}
+                maxWidth={320}
+                minHeight={20}
+                maxHeight={120}
+                disabled={saving}
+                onWidthChange={(logo_mobile_width_px) =>
+                  setLogoSize((current) => ({ ...current, logo_mobile_width_px }))
+                }
+                onHeightChange={(logo_mobile_height_px) =>
+                  setLogoSize((current) => ({ ...current, logo_mobile_height_px }))
+                }
+              />
+            </div>
+          </fieldset>
           <button type="button" className="btn-lux" disabled={saving} onClick={() => void save()}>
             {saving ? text.saving : text.save}
           </button>
         </>
       )}
     </section>
+  );
+}
+
+function LogoSizeFields({
+  title,
+  widthLabel,
+  heightLabel,
+  width,
+  height,
+  minWidth,
+  maxWidth,
+  minHeight,
+  maxHeight,
+  disabled,
+  onWidthChange,
+  onHeightChange,
+}: {
+  title: string;
+  widthLabel: string;
+  heightLabel: string;
+  width: number;
+  height: number;
+  minWidth: number;
+  maxWidth: number;
+  minHeight: number;
+  maxHeight: number;
+  disabled: boolean;
+  onWidthChange: (value: number) => void;
+  onHeightChange: (value: number) => void;
+}) {
+  return (
+    <div className="space-y-3 border p-4">
+      <h4 className="font-semibold">{title}</h4>
+      <label className="block space-y-1 text-sm">
+        <span className="eyebrow">{widthLabel}</span>
+        <input
+          type="number"
+          min={minWidth}
+          max={maxWidth}
+          step={1}
+          value={width}
+          disabled={disabled}
+          onChange={(event) => onWidthChange(Number(event.target.value))}
+          className="w-full border bg-background px-3 py-2"
+        />
+      </label>
+      <label className="block space-y-1 text-sm">
+        <span className="eyebrow">{heightLabel}</span>
+        <input
+          type="number"
+          min={minHeight}
+          max={maxHeight}
+          step={1}
+          value={height}
+          disabled={disabled}
+          onChange={(event) => onHeightChange(Number(event.target.value))}
+          className="w-full border bg-background px-3 py-2"
+        />
+      </label>
+    </div>
   );
 }
 

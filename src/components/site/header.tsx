@@ -6,7 +6,11 @@ import { LanguageSwitcher } from "@/components/site/language-switcher";
 import { PromoBanner } from "@/components/site/promo-banner";
 import { recordProductInteraction, recordSearchQuery } from "@/lib/local-data";
 import { useStore, type Product } from "@/lib/store";
-import { DEFAULT_STOREFRONT_CONTENT, useSiteSettings } from "@/lib/site-settings";
+import {
+  DEFAULT_STOREFRONT_CONTENT,
+  logoDimensionStyles,
+  useSiteSettings,
+} from "@/lib/site-settings";
 import type {
   HeaderNavigation,
   HeaderNavigationItem,
@@ -134,7 +138,10 @@ export function Header({ headerNavigation }: { headerNavigation: HeaderNavigatio
   };
 
   return (
-    <header className="relative z-40 w-full overflow-x-clip border-b bg-background">
+    <header
+      style={logoDimensionStyles(settings)}
+      className="relative z-40 w-full overflow-x-clip border-b bg-background"
+    >
       <div className="relative">
         <PromoBanner visible={storefront.promoBannerVisible} />
         <div className="absolute start-2 top-1/2 flex -translate-y-1/2 items-center gap-1.5 sm:start-6 sm:gap-2">
@@ -172,7 +179,7 @@ export function Header({ headerNavigation }: { headerNavigation: HeaderNavigatio
               <img
                 src={settings.logo_url}
                 alt="ROELIX"
-                className="mx-auto max-h-12 max-w-36 object-contain md:mx-0"
+                className="mx-auto h-[var(--logo-mobile-height)] w-[var(--logo-mobile-width)] object-contain md:mx-0 md:h-[var(--logo-desktop-height)] md:w-[var(--logo-desktop-width)]"
               />
             ) : (
               "ROELIX"
