@@ -428,6 +428,19 @@
   display: none;
 }
 
+@keyframes category-image-fade {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.category-image-fade {
+  animation: category-image-fade 700ms ease both;
+}
+
 @keyframes homepage-marquee-ltr {
   from {
     transform: translateX(-50%);
@@ -506,8 +519,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .homepage-marquee__track {
+  .homepage-marquee__track,
+  .category-image-fade {
     animation: none;
+  }
+
+  .homepage-marquee__track {
     transform: none;
   }
 }

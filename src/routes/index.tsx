@@ -5,7 +5,11 @@ import { readCustomBundleSettings } from "@/lib/local-data";
 import { useStore } from "@/lib/store";
 import { ProductCard } from "@/components/site/productcard";
 import { HeroSlider } from "@/components/site/hero-slider";
-import { DEFAULT_STOREFRONT_CONTENT, useSiteSettings } from "@/lib/site-settings";
+import {
+  DEFAULT_STOREFRONT_CONTENT,
+  useSiteSettings,
+  type StorefrontCategory,
+} from "@/lib/site-settings";
 import { isAllowedPromoUrl } from "@/lib/promo-slides";
 
 export const Route = createFileRoute("/")({
@@ -33,6 +37,7 @@ function Home() {
   const storefront = settings?.storefront_content ?? DEFAULT_STOREFRONT_CONTENT;
   const [cat, setCat] = useState<string>("All");
   const [bundleEnabled, setBundleEnabled] = useState(true);
+  const [hoveredCategoryId, setHoveredCategoryId] = useState<string | null>(null);
   const categoryScroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const updateSettings = () => setBundleEnabled(readCustomBundleSettings().enabled);
@@ -44,45 +49,26 @@ function Home() {
       window.removeEventListener("roelix-local-data-change", updateSettings);
     };
   }, []);
-  useEffect(() => {
-    const scroller = categoryScroller.current;
-    if (!scroller || storefront.categoryShowcase.visible === false) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    let frame = 0;
-    let previousTime = performance.now();
-    const animate = (time: number) => {
-      const scrollerElement = categoryScroller.current;
-      if (!scrollerElement) return;
-
-      const elapsed = Math.min(time - previousTime, 32);
-      previousTime = time;
-      if (
-        document.hidden ||
-        scrollerElement.matches(":hover") ||
-        scrollerElement.matches(":focus-within")
-      ) {
-        frame = window.requestAnimationFrame(animate);
-        return;
-      }
-
-      scrollerElement.scrollLeft += elapsed * 0.018;
-      const loopPoint = scrollerElement.scrollWidth / 2;
-      if (loopPoint > 0 && scrollerElement.scrollLeft >= loopPoint) {
-        scrollerElement.scrollLeft = scrollerElement.scrollLeft - loopPoint;
-      }
-      frame = window.requestAnimationFrame(animate);
-    };
-
-    frame = window.requestAnimationFrame(animate);
-    return () => window.cancelAnimationFrame(frame);
-  }, [storefront.categoryShowcase.visible, s.lang]);
-  const categories = storefront.categories.filter(
+  const categoriesById = new Map<string, StorefrontCategory>();
+  storefront.categories.forEach((category) => {
+    if (!categoriesById.has(category.id)) categoriesById.set(category.id, category);
+  });
+  const categories = [...categoriesById.values()].filter(
     (category) =>
       category.visible &&
       (!category.parentId ||
-        storefront.categories.some((parent) => parent.id === category.parentId && parent.visible)),
+        [...categoriesById.values()].some(
+          (parent) => parent.id === category.parentId && parent.visible,
+        )),
   );
+  const rootCategories = categories.filter((category) => category.parentId === null);
+  const seenCategoryNames = new Set<string>();
+  const uniqueRootCategories = rootCategories.filter((category) => {
+    const normalizedName = category.name.trim().toLowerCase();
+    if (seenCategoryNames.has(normalizedName)) return false;
+    seenCategoryNames.add(normalizedName);
+    return true;
+  });
   const selectedCategory = categories.find((category) => category.id === cat);
   const selectedNames = selectedCategory
     ? [
@@ -178,45 +164,39 @@ function Home() {
             tabIndex={0}
             aria-label={s.lang === "ar" ? "سلايدر الأقسام" : "Category slider"}
           >
-            {[0, 1].flatMap((copyIndex) =>
-              categories
-                .filter((category) => category.parentId === null)
-                .map((category) => {
-                const categoryNames = [
-                  category.name,
-                  ...categories
-                    .filter((item) => item.parentId === category.id)
-                    .map((item) => item.name),
-                ];
-                const categoryProducts = s.products.filter(
-                  (product) => product.isPublished && categoryNames.includes(product.category),
-                );
-                const image = category.imageUrl || categoryProducts[0]?.images[0];
-                return (
-                  <Link
-                    key={`${copyIndex}-${category.id}`}
-                    to="/shop"
-                    search={{ c: category.name }}
-                    className="group relative aspect-[0.8] w-[68vw] max-w-64 shrink-0 snap-start overflow-hidden rounded-xl bg-secondary sm:w-56 md:w-60"
-                    aria-hidden={copyIndex === 1 ? true : undefined}
-                    tabIndex={copyIndex === 1 ? -1 : undefined}
-                  >
-                    {image && (
-                      <img
-                        src={image}
-                        alt=""
-                        loading="lazy"
-                        className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                      />
-                    )}
-                    <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-                    <span className="absolute inset-x-4 bottom-4 text-sm font-semibold text-white underline underline-offset-4 sm:text-base">
-                      {category.label}
-                    </span>
-                  </Link>
-                );
-                }),
-            )}
+            {uniqueRootCategories.map((category) => {
+              const categoryNames = [
+                category.name,
+                ...categories
+                  .filter((item) => item.parentId === category.id)
+                  .map((item) => item.name),
+              ];
+              const categoryProducts = s.products.filter(
+                (product) => product.isPublished && categoryNames.includes(product.category),
+              );
+              const productImages = [
+                ...new Set(categoryProducts.flatMap((product) => product.images).filter(Boolean)),
+              ];
+              const images = productImages.length > 0 ? productImages : [category.imageUrl || ""];
+              return (
+                <Link
+                  key={category.id}
+                  to="/shop"
+                  search={{ c: category.name }}
+                  className="group flex min-h-[18rem] w-[68vw] max-w-64 shrink-0 snap-start flex-col items-center justify-between rounded-xl border border-border bg-white/70 p-5 shadow-sm transition-shadow duration-500 hover:shadow-lux sm:w-56 md:w-60"
+                  onMouseEnter={() => setHoveredCategoryId(category.id)}
+                  onMouseLeave={() => setHoveredCategoryId(null)}
+                >
+                  <CategoryImageRotator
+                    images={images}
+                    paused={hoveredCategoryId === category.id}
+                  />
+                  <span className="mt-5 text-center text-sm font-semibold text-foreground underline decoration-gold underline-offset-4 sm:text-base">
+                    {category.label}
+                  </span>
+                </Link>
+              );
+            })}
           </div>
         </section>
       )}
@@ -330,6 +310,41 @@ function Home() {
         </section>
       )}
     </>
+  );
+}
+
+function CategoryImageRotator({ images, paused }: { images: string[]; paused: boolean }) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const imageCount = images.length;
+  const activeImage = images[activeIndex % imageCount];
+
+  useEffect(() => {
+    if (paused || imageCount < 2) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const timer = window.setInterval(() => {
+      setActiveIndex((index) => (index + 1) % imageCount);
+    }, 3200);
+    return () => window.clearInterval(timer);
+  }, [imageCount, paused]);
+
+  return (
+    <span
+      className="category-image-frame relative mt-1 grid size-40 shrink-0 place-items-center overflow-hidden rounded-full border border-gold/40 bg-secondary shadow-inner"
+      aria-hidden="true"
+    >
+      {activeImage ? (
+        <img
+          key={activeImage}
+          src={activeImage}
+          alt=""
+          loading="lazy"
+          className="category-image-fade absolute inset-0 h-full w-full object-cover"
+        />
+      ) : (
+        <span className="size-24 rounded-full bg-gradient-to-br from-white to-secondary" />
+      )}
+    </span>
   );
 }
 
