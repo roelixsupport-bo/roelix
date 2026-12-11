@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { readCustomBundleSettings } from "@/lib/local-data";
 import { useStore } from "@/lib/store";
 import { ProductCard } from "@/components/site/productcard";
@@ -37,8 +36,6 @@ function Home() {
   const storefront = settings?.storefront_content ?? DEFAULT_STOREFRONT_CONTENT;
   const [cat, setCat] = useState<string>("All");
   const [bundleEnabled, setBundleEnabled] = useState(true);
-  const [hoveredCategoryId, setHoveredCategoryId] = useState<string | null>(null);
-  const categoryScroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const updateSettings = () => setBundleEnabled(readCustomBundleSettings().enabled);
     updateSettings();
@@ -129,40 +126,16 @@ function Home() {
 
       {storefront.categoryShowcase.visible && (
         <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
-          <div className="mb-5 flex items-center justify-between gap-4">
+          <div className="mb-5">
             <h2 className="font-serif text-2xl text-foreground sm:text-3xl">
               {s.lang === "ar"
                 ? storefront.categoryShowcase.title_ar
                 : storefront.categoryShowcase.title_en}
             </h2>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                aria-label={s.lang === "ar" ? "الأقسام السابقة" : "Previous categories"}
-                onClick={() =>
-                  categoryScroller.current?.scrollBy({ left: -320, behavior: "smooth" })
-                }
-                className="grid size-10 place-items-center rounded-full border border-border text-foreground transition hover:border-navy hover:bg-navy hover:text-white"
-              >
-                <ChevronLeft size={18} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                aria-label={s.lang === "ar" ? "الأقسام التالية" : "Next categories"}
-                onClick={() =>
-                  categoryScroller.current?.scrollBy({ left: 320, behavior: "smooth" })
-                }
-                className="grid size-10 place-items-center rounded-full border border-border text-foreground transition hover:border-navy hover:bg-navy hover:text-white"
-              >
-                <ChevronRight size={18} aria-hidden="true" />
-              </button>
-            </div>
           </div>
           <div
-            ref={categoryScroller}
-            className="category-carousel flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain scroll-smooth pb-3"
-            tabIndex={0}
-            aria-label={s.lang === "ar" ? "سلايدر الأقسام" : "Category slider"}
+            className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4"
+            aria-label={s.lang === "ar" ? "الأقسام" : "Categories"}
           >
             {uniqueRootCategories.map((category) => {
               const categoryNames = [
@@ -183,14 +156,9 @@ function Home() {
                   key={category.id}
                   to="/shop"
                   search={{ c: category.name }}
-                  className="group flex min-h-[18rem] w-[68vw] max-w-64 shrink-0 snap-start flex-col items-center justify-between rounded-xl border border-border bg-white/70 p-5 shadow-sm transition-shadow duration-500 hover:shadow-lux sm:w-56 md:w-60"
-                  onMouseEnter={() => setHoveredCategoryId(category.id)}
-                  onMouseLeave={() => setHoveredCategoryId(null)}
+                  className="category-card group flex min-h-[17rem] min-w-0 flex-col items-center justify-between rounded-xl border border-border bg-white/70 p-3 shadow-sm transition-shadow duration-500 hover:shadow-lux sm:min-h-[18rem] sm:p-5"
                 >
-                  <CategoryImageRotator
-                    images={images}
-                    paused={hoveredCategoryId === category.id}
-                  />
+                  <CategoryImageRotator images={images} />
                   <span className="mt-5 text-center text-sm font-semibold text-foreground underline decoration-gold underline-offset-4 sm:text-base">
                     {category.label}
                   </span>
@@ -313,37 +281,41 @@ function Home() {
   );
 }
 
-function CategoryImageRotator({ images, paused }: { images: string[]; paused: boolean }) {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const imageCount = images.length;
-  const activeImage = images[activeIndex % imageCount];
-
-  useEffect(() => {
-    if (paused || imageCount < 2) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    const timer = window.setInterval(() => {
-      setActiveIndex((index) => (index + 1) % imageCount);
-    }, 3200);
-    return () => window.clearInterval(timer);
-  }, [imageCount, paused]);
-
+function CategoryImageRotator({ images }: { images: string[] }) {
   return (
     <span
-      className="category-image-frame relative mt-1 grid size-40 shrink-0 place-items-center overflow-hidden rounded-full border border-gold/40 bg-secondary shadow-inner"
+      className="category-image-frame relative mt-1 block size-32 shrink-0 overflow-hidden rounded-full border border-gold/40 bg-secondary shadow-inner sm:size-40"
       aria-hidden="true"
     >
-      {activeImage ? (
-        <img
-          key={activeImage}
-          src={activeImage}
-          alt=""
-          loading="lazy"
-          className="category-image-fade absolute inset-0 h-full w-full object-cover"
-        />
-      ) : (
-        <span className="size-24 rounded-full bg-gradient-to-br from-white to-secondary" />
-      )}
+      <span
+        className="category-image-track flex h-full w-max"
+        style={{ animationDuration: `${Math.max(images.length * 3.2, 8)}s` }}
+      >
+        {[0, 1].map((copy) => (
+          <span
+            key={copy}
+            className="category-image-group flex h-full shrink-0"
+            aria-hidden="true"
+          >
+            {images.map((image, index) =>
+              image ? (
+                <img
+                  key={`${copy}-${index}-${image}`}
+                  src={image}
+                  alt=""
+                  loading="lazy"
+                  className="h-full w-32 shrink-0 object-cover sm:w-40"
+                />
+              ) : (
+                <span
+                  key={`${copy}-placeholder-${index}`}
+                  className="h-full w-32 shrink-0 bg-gradient-to-br from-white to-secondary sm:w-40"
+                />
+              ),
+            )}
+          </span>
+        ))}
+      </span>
     </span>
   );
 }
