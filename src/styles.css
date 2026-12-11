@@ -419,6 +419,15 @@
   color: var(--navy-foreground) !important;
 }
 
+.category-carousel {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.category-carousel::-webkit-scrollbar {
+  display: none;
+}
+
 @keyframes homepage-marquee-ltr {
   from {
     transform: translateX(-50%);

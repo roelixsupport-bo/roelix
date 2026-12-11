@@ -44,6 +44,39 @@ function Home() {
       window.removeEventListener("roelix-local-data-change", updateSettings);
     };
   }, []);
+  useEffect(() => {
+    const scroller = categoryScroller.current;
+    if (!scroller || storefront.categoryShowcase.visible === false) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    let frame = 0;
+    let previousTime = performance.now();
+    const animate = (time: number) => {
+      const scrollerElement = categoryScroller.current;
+      if (!scrollerElement) return;
+
+      const elapsed = Math.min(time - previousTime, 32);
+      previousTime = time;
+      if (
+        document.hidden ||
+        scrollerElement.matches(":hover") ||
+        scrollerElement.matches(":focus-within")
+      ) {
+        frame = window.requestAnimationFrame(animate);
+        return;
+      }
+
+      scrollerElement.scrollLeft += elapsed * 0.018;
+      const loopPoint = scrollerElement.scrollWidth / 2;
+      if (loopPoint > 0 && scrollerElement.scrollLeft >= loopPoint) {
+        scrollerElement.scrollLeft = scrollerElement.scrollLeft - loopPoint;
+      }
+      frame = window.requestAnimationFrame(animate);
+    };
+
+    frame = window.requestAnimationFrame(animate);
+    return () => window.cancelAnimationFrame(frame);
+  }, [storefront.categoryShowcase.visible, s.lang]);
   const categories = storefront.categories.filter(
     (category) =>
       category.visible &&
@@ -141,11 +174,14 @@ function Home() {
           </div>
           <div
             ref={categoryScroller}
-            className="flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-3"
+            className="category-carousel flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain scroll-smooth pb-3"
+            tabIndex={0}
+            aria-label={s.lang === "ar" ? "سلايدر الأقسام" : "Category slider"}
           >
-            {categories
-              .filter((category) => category.parentId === null)
-              .map((category) => {
+            {[0, 1].flatMap((copyIndex) =>
+              categories
+                .filter((category) => category.parentId === null)
+                .map((category) => {
                 const categoryNames = [
                   category.name,
                   ...categories
@@ -158,10 +194,12 @@ function Home() {
                 const image = category.imageUrl || categoryProducts[0]?.images[0];
                 return (
                   <Link
-                    key={category.id}
+                    key={`${copyIndex}-${category.id}`}
                     to="/shop"
                     search={{ c: category.name }}
                     className="group relative aspect-[0.8] w-[68vw] max-w-64 shrink-0 snap-start overflow-hidden rounded-xl bg-secondary sm:w-56 md:w-60"
+                    aria-hidden={copyIndex === 1 ? true : undefined}
+                    tabIndex={copyIndex === 1 ? -1 : undefined}
                   >
                     {image && (
                       <img
@@ -177,7 +215,8 @@ function Home() {
                     </span>
                   </Link>
                 );
-              })}
+                }),
+            )}
           </div>
         </section>
       )}
