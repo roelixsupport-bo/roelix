@@ -156,10 +156,11 @@ function Home() {
                   key={category.id}
                   to="/shop"
                   search={{ c: category.name }}
-                  className="category-card group flex min-h-[17rem] min-w-0 flex-col items-center justify-between rounded-xl border border-border bg-white/70 p-3 shadow-sm transition-shadow duration-500 hover:shadow-lux sm:min-h-[18rem] sm:p-5"
+                  className="category-card group relative aspect-[0.8] min-w-0 overflow-hidden rounded-xl bg-secondary shadow-sm transition-shadow duration-500 hover:shadow-lux"
                 >
-                  <CategoryImageRotator images={images} />
-                  <span className="mt-5 text-center text-sm font-semibold text-foreground underline decoration-gold underline-offset-4 sm:text-base">
+                  <CategoryImageMarquee images={images} />
+                  <span className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-1/2 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
+                  <span className="pointer-events-none absolute inset-x-4 bottom-4 z-20 text-sm font-semibold text-white underline decoration-gold underline-offset-4 sm:text-base">
                     {category.label}
                   </span>
                 </Link>
@@ -281,38 +282,44 @@ function Home() {
   );
 }
 
-function CategoryImageRotator({ images }: { images: string[] }) {
+function CategoryImageMarquee({ images }: { images: string[] }) {
+  const imageCount = images.length;
+
   return (
     <span
-      className="category-image-frame relative mt-1 block size-32 shrink-0 overflow-hidden rounded-full border border-gold/40 bg-secondary shadow-inner sm:size-40"
+      className="absolute inset-0 overflow-hidden"
       aria-hidden="true"
     >
       <span
         className="category-image-track flex h-full w-max"
-        style={{ animationDuration: `${Math.max(images.length * 3.2, 8)}s` }}
+        style={{
+          width: `${imageCount * 200}%`,
+          animationDuration: `${Math.max(imageCount * 3.2, 8)}s`,
+        }}
       >
         {[0, 1].map((copy) => (
           <span
             key={copy}
             className="category-image-group flex h-full shrink-0"
+            style={{ width: "50%" }}
             aria-hidden="true"
           >
-            {images.map((image, index) =>
-              image ? (
-                <img
-                  key={`${copy}-${index}-${image}`}
-                  src={image}
-                  alt=""
-                  loading="lazy"
-                  className="h-full w-32 shrink-0 object-cover sm:w-40"
-                />
-              ) : (
-                <span
-                  key={`${copy}-placeholder-${index}`}
-                  className="h-full w-32 shrink-0 bg-gradient-to-br from-white to-secondary sm:w-40"
-                />
-              ),
-            )}
+            {images.map((image, index) => (
+              <span
+                key={`${copy}-${index}-${image}`}
+                className="category-image-slide block h-full shrink-0"
+                style={{ flex: `0 0 ${100 / imageCount}%` }}
+              >
+                {image && (
+                  <img
+                    src={image}
+                    alt=""
+                    loading="lazy"
+                    className="block h-full w-full object-cover"
+                  />
+                )}
+              </span>
+            ))}
           </span>
         ))}
       </span>
