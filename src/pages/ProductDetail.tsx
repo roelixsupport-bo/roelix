@@ -519,10 +519,10 @@ export function ProductDetail({
               </ul>
             )}
 
-            <div className="luxury-rounded relative min-w-0 flex-1 overflow-hidden rounded-none bg-muted">
+            <div className="relative min-w-0 flex-1 overflow-hidden rounded-2xl bg-muted">
               <div
                 className={cn(
-                  "relative aspect-[4/5] w-full overflow-hidden",
+                  "relative aspect-square w-full overflow-hidden",
                   zoomLevel > 1 ? "cursor-zoom-out" : "cursor-zoom-in",
                 )}
                 onMouseMove={(event) => {
@@ -546,7 +546,7 @@ export function ProductDetail({
                     // the first batch instead of behind the fold images.
                     fetchPriority="high"
                     decoding="async"
-                    className="h-full w-full object-cover transition-transform duration-300"
+                    className="h-full w-full object-contain transition-transform duration-300"
                     style={
                       zoomLevel > 1
                         ? {
